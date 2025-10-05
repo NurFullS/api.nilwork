@@ -1,18 +1,17 @@
 package com.back.workback.security;
 
 import com.back.workback.model.Auth;
-import com.back.workback.repository.AuthRepository;
 import com.back.workback.service.JwtService;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
-import org.springframework.web.filter.OncePerRequestFilter;
-
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
 import java.io.IOException;
 import java.util.Collections;
 
@@ -20,11 +19,9 @@ import java.util.Collections;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
-    private final AuthRepository authRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService, AuthRepository authRepository) {
+    public JwtAuthenticationFilter(JwtService jwtService) {
         this.jwtService = jwtService;
-        this.authRepository = authRepository;
     }
 
     @Override
@@ -35,7 +32,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = null;
         if (request.getCookies() != null) {
             for (Cookie cookie : request.getCookies()) {
-                if ("accessToken".equals(cookie.getName())) {
+                if ("authToken".equals(cookie.getName())) {
                     token = cookie.getValue();
                     break;
                 }
@@ -43,13 +40,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         if (token != null && jwtService.validateToken(token)) {
-            Long userId = jwtService.extractUserId(token);
-            Auth user = authRepository.findById(userId).orElse(null);
-
+            Auth user = jwtService.getUserFromToken(token);
             if (user != null) {
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(user, null,
                         Collections.emptyList());
-                authToken.setDetails(user); // безопасно, просто для контекста
                 SecurityContextHolder.getContext().setAuthentication(authToken);
             }
         }
