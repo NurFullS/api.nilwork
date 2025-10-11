@@ -105,4 +105,28 @@ public class WorkController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/work/{id}")
+    public ResponseEntity<WorkResDTO> getWorkById(@PathVariable Long id) {
+        return workRepository.findById(id)
+                .map(work -> {
+                    WorkResDTO dto = new WorkResDTO();
+                    dto.setId(work.getId());
+                    dto.setTitle(work.getTitle());
+                    dto.setDescription(work.getDescription());
+                    dto.setPrice(work.getPrice());
+                    dto.setRegion(work.getRegion());
+                    dto.setDistrict(work.getDistrict());
+
+                    dto.setPhone(work.getPhone());
+
+                    if (work.getUser() != null) {
+                        dto.setCreatorName(work.getUser().getUsername());
+                        dto.setCreatorEmail(work.getUser().getEmail());
+                    }
+
+                    return ResponseEntity.ok(dto);
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
 }

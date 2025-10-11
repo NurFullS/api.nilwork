@@ -35,6 +35,7 @@ public class SecurityConfig {
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/works/**").permitAll()
                         .requestMatchers("/works/delete-work/**").permitAll()
+                        .requestMatchers("/**").permitAll()
                         .requestMatchers("/favorites/**").permitAll()
                         .anyRequest().authenticated());
 

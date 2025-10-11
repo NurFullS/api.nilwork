@@ -16,4 +16,5 @@ public class WorkResDTO {
 
     private String creatorName;
     private String creatorEmail;
+    private String creatorPhone;
 }

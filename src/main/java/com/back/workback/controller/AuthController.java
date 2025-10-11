@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,7 +32,6 @@ public class AuthController {
         this.authService = authService;
     }
 
-    // ================== REGISTER ==================
     @PostMapping("/register")
     public ResponseEntity<String> register(@RequestBody AuthReqDTO request) {
         if (authRepository.existsByEmail(request.getEmail())) {
@@ -52,7 +50,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(false)
                 .path("/")
-                .maxAge(7 * 24 * 60 * 60) // 7 дней
+                .maxAge(7 * 24 * 60 * 60)
                 .sameSite("Lax")
                 .build();
 
@@ -61,7 +59,6 @@ public class AuthController {
                 .body("Registration successful");
     }
 
-    // ================== LOGIN ==================
     @PostMapping("/login")
     public ResponseEntity<String> login(@RequestBody AuthReqDTO request) {
         Auth user = authRepository.findByEmail(request.getEmail()).orElse(null);
@@ -75,7 +72,7 @@ public class AuthController {
                 .httpOnly(true)
                 .secure(false)
                 .path("/")
-                .maxAge(7 * 24 * 60 * 60) // 7 дней
+                .maxAge(7 * 24 * 60 * 60)
                 .sameSite("Lax")
                 .build();
 
@@ -84,30 +81,85 @@ public class AuthController {
                 .body("Login successful");
     }
 
-    // ================== GET CURRENT USER ==================
-    @GetMapping("/me")
-    public ResponseEntity<Auth> getMe(@AuthenticationPrincipal Auth currentUser) {
-        return ResponseEntity.ok(currentUser);
+    @PostMapping("/logout")
+    public ResponseEntity<String> logout() {
+        ResponseCookie cookie = ResponseCookie.from("authToken", "")
+                .httpOnly(true)
+                .secure(false)
+                .path("/")
+                .maxAge(0)
+                .sameSite("Lax")
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, cookie.toString())
+                .body("Logout successful");
     }
 
-    // ================== UPDATE USER ==================
+    @GetMapping("/me")
+    public ResponseEntity<Auth> getMe(@CookieValue(value = "authToken", required = false) String token) {
+        if (token == null || !jwtService.validateToken(token)) {
+            return ResponseEntity.status(401).build();
+        }
+
+        Auth user = jwtService.getUserFromToken(token);
+        if (user == null) {
+            return ResponseEntity.status(404).build();
+        }
+
+        return ResponseEntity.ok(user);
+    }
+
     @PutMapping("/update-me")
     public ResponseEntity<Auth> updateMe(
-            @AuthenticationPrincipal Auth currentUser,
+            @CookieValue(value = "authToken", required = false) String token,
             @RequestBody Auth updatedUser) {
 
-        if (updatedUser.getPhoneNumber() != null) currentUser.setPhoneNumber(updatedUser.getPhoneNumber());
-        if (updatedUser.getUsername() != null) currentUser.setUsername(updatedUser.getUsername());
-        if (updatedUser.getEmail() != null) currentUser.setEmail(updatedUser.getEmail());
+        if (token == null || !jwtService.validateToken(token)) {
+            return ResponseEntity.status(401).build();
+        }
+
+        Auth currentUser = jwtService.getUserFromToken(token);
+        if (currentUser == null) {
+            return ResponseEntity.status(404).build();
+        }
+
+        if (updatedUser.getPhoneNumber() != null)
+            currentUser.setPhoneNumber(updatedUser.getPhoneNumber());
+        if (updatedUser.getUsername() != null)
+            currentUser.setUsername(updatedUser.getUsername());
+        if (updatedUser.getEmail() != null)
+            currentUser.setEmail(updatedUser.getEmail());
 
         authRepository.save(currentUser);
         return ResponseEntity.ok(currentUser);
     }
 
-    // ================== DELETE ACCOUNT ==================
     @DeleteMapping("/delete-account")
-    public ResponseEntity<String> deleteAccount(@AuthenticationPrincipal Auth currentUser) {
+    public ResponseEntity<String> deleteAccount(
+            @CookieValue(value = "authToken", required = false) String token) {
+
+        if (token == null || !jwtService.validateToken(token)) {
+            return ResponseEntity.status(401).body("Unauthorized");
+        }
+
+        Auth currentUser = jwtService.getUserFromToken(token);
+        if (currentUser == null) {
+            return ResponseEntity.status(404).body("User not found");
+        }
+
         authService.deleteUser(currentUser.getId());
-        return ResponseEntity.ok("Account deleted successfully");
+
+        ResponseCookie clearCookie = ResponseCookie.from("authToken", "")
+                .path("/")
+                .maxAge(0)
+                .httpOnly(true)
+                .sameSite("Lax")
+                .build();
+
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, clearCookie.toString())
+                .body("Account deleted successfully");
     }
+
 }

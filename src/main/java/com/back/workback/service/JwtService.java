@@ -20,7 +20,7 @@ public class JwtService {
     private String secret;
 
     @Value("${jwt_expiration}")
-    private long jwtExpiration; // время жизни токена в миллисекундах (7 дней = 604800000)
+    private long jwtExpiration;
 
     private final AuthRepository authRepository;
 
